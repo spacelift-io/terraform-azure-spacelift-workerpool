@@ -50,10 +50,35 @@ if [[ -n "$SPACELIFT_TOKEN" ]]; then
   fi
 fi
 
+# Canonical names, used when the launcher manifest can't be used.
 baseURL="https://downloads.${var.domain_name}/spacelift-launcher$fedrampSuffix"
 binaryURL=$(printf "%s-%s" "$baseURL" "$currentArch")
 shaSumURL=$(printf "%s-%s_%s" "$baseURL" "$currentArch" "SHA256SUMS")
 shaSumSigURL=$(printf "%s-%s_%s" "$baseURL" "$currentArch" "SHA256SUMS.sig")
+
+# The launcher manifest names the commit whose launcher to download, so the
+# binary, checksum file and signature always come from the same build. Any
+# manifest problem falls back to the canonical names and never stops the boot.
+manifestURL="https://downloads.${var.domain_name}/launcher-manifest.json"
+manifestPrefix="launcher$fedrampSuffix"
+if [[ "$currentArch" == "aarch64" ]]; then
+  manifestPrefix="$manifestPrefix-arm64"
+fi
+
+echo "Fetching the launcher manifest from $manifestURL" >> /var/log/spacelift/info.log
+if manifest=$(curl --fail --silent --show-error --max-time 10 --retry 3 "$manifestURL" 2>>/var/log/spacelift/error.log) &&
+  schemaVersion=$(echo "$manifest" | jq -er '.schemaVersion' 2>>/var/log/spacelift/error.log) &&
+  launcherCommit=$(echo "$manifest" | jq -er '.sha' 2>>/var/log/spacelift/error.log) &&
+  [[ "$schemaVersion" == "1" ]] &&
+  [[ "$launcherCommit" =~ ^[0-9a-f]{40}$ ]]; then
+  commitURL="https://downloads.${var.domain_name}/$manifestPrefix/$launcherCommit/spacelift-launcher"
+  binaryURL="$commitURL"
+  shaSumURL="$commitURL"_SHA256SUMS
+  shaSumSigURL="$commitURL"_SHA256SUMS.sig
+  echo "Using the launcher built from commit $launcherCommit" >> /var/log/spacelift/info.log
+else
+  echo "The launcher manifest is missing, invalid or has an unknown schemaVersion; falling back to the canonical names" >> /var/log/spacelift/info.log
+fi
 
 if [[ "${var.perform_unattended_upgrade_on_boot}" == "true" ]]; then
   echo "Updating packages" >> /var/log/spacelift/info.log
