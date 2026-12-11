@@ -24,7 +24,7 @@ terraform {
 }
 
 module "azure-worker" {
-  source = "github.com/spacelift-io/terraform-azure-spacelift-workerpool?ref=v4.0.0"
+  source = "github.com/spacelift-io/terraform-azure-spacelift-workerpool?ref=v5.2.0"
 
   admin_public_key = var.admin_public_key
 
@@ -125,7 +125,7 @@ resource "azurerm_marketplace_agreement" "spacelift_worker" {
 }
 
 module "azure-worker" {
-  source     = "github.com/spacelift-io/terraform-azure-spacelift-workerpool?ref=v4.0.0"
+  source     = "github.com/spacelift-io/terraform-azure-spacelift-workerpool?ref=v5.2.0"
   depends_on = [ azurerm_marketplace_agreement.spacelift_worker ]
 
   [...]
